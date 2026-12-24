@@ -32,6 +32,26 @@ SPEED = {"motorway":65,"trunk":55,"primary":40,"secondary":35,"tertiary":30,"unc
 PATHS = {"footway","path","cycleway","pedestrian","steps","track","bridleway"}
 CAR, CARBACK, BIKE, BIKEBACK, FOOT, TOLL, HIGHWAY, DIRT = 1, 2, 4, 8, 16, 32, 64, 128
 
+def height_cm(text):
+    """OpenStreetMap maxheight ("4.1", "4.1 m", "13'6\"", "12 ft") in centimetres, or 0 when unreadable."""
+    text = (text or "").strip().lower().replace(",", ".")
+    m = re.fullmatch(r"(\d+)\s*(?:'|ft|feet)\s*(?:(\d+(?:\.\d+)?)\s*(?:\"|''|in)?)?", text)
+    if m:
+        cm = int(m[1]) * 30.48 + float(m[2] or 0) * 2.54
+    else:
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*m?", text)
+        cm = float(m[1]) * 100 if m else 0
+    return round(cm) if 150 <= cm <= 800 else 0
+
+def weight_100kg(text):
+    """OpenStreetMap maxweight ("7.5", "7.5 t", "10 st", "10000 lbs") in hundreds of kilograms, or 0."""
+    text = (text or "").strip().lower().replace(",", ".")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(t|st|lbs?|kg)?", text)
+    if not m:
+        return 0
+    kg = float(m[1]) * {None: 1000, "t": 1000, "st": 907.185, "lb": 0.453592, "lbs": 0.453592, "kg": 1}[m[2]]
+    return round(kg / 100) if 1000 <= kg <= 100000 else 0
+
 class Roads(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
@@ -40,6 +60,13 @@ class Roads(osmium.SimpleHandler):
         self.edges = []
         self.way_of = []      # OSM way id of each edge, for turn restrictions
         self.rules = []       # (from way, via node, to way, is an "only" rule)
+        self.limits = {}      # edge -> (max height cm, max weight 100 kg, no lorries)
+        self.bars = {}        # OSM node id -> max height cm, for height barriers across a road
+    def node(self, n):
+        if "maxheight" in n.tags:
+            high = height_cm(n.tags["maxheight"])
+            if high:
+                self.bars[n.id] = high
     def relation(self, r):
         t = r.tags
         rule = t.get("restriction:motorcar") or t.get("restriction") or ""
@@ -117,7 +144,13 @@ class Roads(osmium.SimpleHandler):
         forward = intern(t.get("turn:lanes:forward") or (t.get("turn:lanes") if oneway != "-1" else None) or "")
         backward = intern(t.get("turn:lanes:backward") or (t.get("turn:lanes") if oneway == "-1" else None) or "")
         pts = [n for n in w.nodes if n.location.valid()]
+        high = height_cm(t.get("maxheight:physical") or t.get("maxheight"))
+        heavy = weight_100kg(t.get("maxweight"))
+        no_lorry = 1 if t.get("hgv") == "no" else 0
         for a, b in zip(pts, pts[1:]):
+            bar = min((x for x in (high, self.bars.get(a.ref, 0), self.bars.get(b.ref, 0)) if x), default=0)
+            if bar or heavy or no_lorry:
+                self.limits[len(self.edges)] = (bar, heavy, no_lorry)
             i, j = self.node_index(a), self.node_index(b)
             metres = math.hypot((self.lat[i] - self.lat[j]) * 0.111, (self.lon[i] - self.lon[j]) * 0.111 * math.cos(math.radians(self.lat[i] / 1e6)))
             self.edges.append((i, j, name, flags, speed, metres, forward, backward))
@@ -146,6 +179,11 @@ class Roads(osmium.SimpleHandler):
             pairs = self.banned()
             f.write(struct.pack(">i", len(pairs)))
             f.write(big(array.array("i", (v for pair in pairs for v in pair))))
+            # truck limits go last, so that older apps simply stop before them
+            f.write(b"LIM1" + struct.pack(">i", len(self.limits)))
+            for edge, limit in self.limits.items():
+                f.write(struct.pack(">iHHB", edge, *limit))
+        print(f"Truck limits: {len(self.limits):,} segments")
 
 def roads(pbf, out):
     r = Roads()
