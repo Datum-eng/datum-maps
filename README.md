@@ -1,5 +1,5 @@
 # datum-maps
-Region map packs for Datum, a map app that works on the phone. Packs are rebuilt monthly and published under
+Region map packs for Azimuth, a map app that works on the phone. Packs are rebuilt monthly and published under
 [Releases](../../releases/tag/packs).
 
 ## Data credits

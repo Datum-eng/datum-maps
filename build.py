@@ -134,7 +134,14 @@ def main():
                 os.remove(f"{DATA}/{n}")
     if not os.path.exists(pbf):
         print("Downloading OpenStreetMap...", flush=True)
-        urllib.request.urlretrieve(PBF_URL, pbf + ".part")
+        for attempt in range(4):   # the map server is sometimes unreachable for a moment
+            try:
+                urllib.request.urlretrieve(PBF_URL, pbf + ".part")
+                break
+            except OSError:
+                if attempt == 3:
+                    raise
+                time.sleep(30)
         os.replace(pbf + ".part", pbf)
     if not (os.path.exists(f"{DATA}/area.osm.pbf") and os.path.exists(f"{DATA}/roads.bin") and os.path.exists(f"{DATA}/cameras.json")):
         extract(pbf, f"{DATA}/area.osm.pbf")
