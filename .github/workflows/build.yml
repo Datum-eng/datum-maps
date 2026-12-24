@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "One region id (blank = all)"
+        description: "Region ids, comma separated (blank = all)"
         required: false
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
         env:
           ONLY: ${{ github.event.inputs.only }}
         run: |
-          echo "regions=$(jq -c --arg only "$ONLY" '[.[] | select(.bbox and ($only == "" or .id == $only))]' regions.json)" >> "$GITHUB_OUTPUT"
+          echo "regions=$(jq -c --arg only "$ONLY" '[.[] | select(.bbox and ($only == "" or (.id as $i | $only / "," | index($i))))]' regions.json)" >> "$GITHUB_OUTPUT"
   release:
     runs-on: ubuntu-latest
     permissions:

@@ -1,6 +1,6 @@
 [
 {"id": "usa", "name": "United States, interstates", "group": "Whole country"},
-{"id": "denver", "name": "Denver", "group": "Colorado", "bbox": "-105.35,39.45,-104.65,40.00", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"},
+{"id": "denver", "name": "Denver", "group": "Colorado", "bbox": "-105.55,39.45,-104.65,40.00", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"},
 {"id": "colorado-springs", "name": "Colorado Springs", "group": "Colorado", "bbox": "-105.00,38.65,-104.55,39.10", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"},
 {"id": "boulder-longmont", "name": "Boulder and Longmont", "group": "Colorado", "bbox": "-105.45,39.90,-104.95,40.28", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"},
 {"id": "fort-collins", "name": "Fort Collins and Greeley", "group": "Colorado", "bbox": "-105.25,40.30,-104.60,40.70", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"},
@@ -46,5 +46,6 @@
 {"id": "philadelphia", "name": "Philadelphia", "group": "United States", "bbox": "-75.44,39.75,-74.88,40.19", "pbf": "https://download.geofabrik.de/north-america/us/pennsylvania-latest.osm.pbf"},
 {"id": "washington-dc", "name": "Washington, DC", "group": "United States", "bbox": "-77.31,38.68,-76.75,39.12", "pbf": "https://download.geofabrik.de/north-america/us/district-of-columbia-latest.osm.pbf"},
 {"id": "boise", "name": "Boise", "group": "United States", "bbox": "-116.49,43.39,-115.93,43.83", "pbf": "https://download.geofabrik.de/north-america/us/idaho-latest.osm.pbf"},
-{"id": "oklahoma-city", "name": "Oklahoma City", "group": "United States", "bbox": "-97.80,35.25,-97.24,35.69", "pbf": "https://download.geofabrik.de/north-america/us/oklahoma-latest.osm.pbf"}
+{"id": "oklahoma-city", "name": "Oklahoma City", "group": "United States", "bbox": "-97.80,35.25,-97.24,35.69", "pbf": "https://download.geofabrik.de/north-america/us/oklahoma-latest.osm.pbf"},
+{"id": "colorado", "name": "Colorado, whole state", "group": "Colorado", "bbox": "-109.06,36.99,-102.04,41.01", "pbf": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf"}
 ]
