@@ -1,0 +1,94 @@
+name: Build map packs
+on:
+  schedule:
+    - cron: "37 7 3 * *"      # once a month
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "One region id (blank = all)"
+        required: false
+  push:
+    branches: [main]
+    paths: [regions.json, build.py, common.py, .github/workflows/build.yml]
+permissions:
+  contents: read
+concurrency: packs
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      regions: ${{ steps.pick.outputs.regions }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          echo "regions=$(jq -c --arg only "$ONLY" '[.[] | select($only == "" or .id == $only)]' regions.json)" >> "$GITHUB_OUTPUT"
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view packs -R "$GITHUB_REPOSITORY" || gh release create packs -R "$GITHUB_REPOSITORY" --title "Map packs" --notes "Rebuilt monthly. Downloaded from inside Datum."
+  pack:
+    needs: [list, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        region: ${{ fromJSON(needs.list.outputs.regions) }}
+    env:
+      REGION: ${{ matrix.region.id }}
+      NAME: ${{ matrix.region.name }}
+      GROUP: ${{ matrix.region.group }}
+      BBOX: ${{ matrix.region.bbox }}
+      PBF_URL: ${{ matrix.region.pbf }}
+      DATA_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q overturemaps==1.* osmium==4.*
+          mkdir -p data tools
+          curl -sSfL -o tools/pm.tgz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
+          tar -xzf tools/pm.tgz -C tools
+      - run: tools/pmtiles extract "https://build.protomaps.com/$(date -u -d '2 days ago' +%Y%m%d).pmtiles" data/tiles.pmtiles --bbox="$BBOX"
+      - run: python build.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload packs "data/$REGION.zip" --clobber
+          jq -n --arg id "$REGION" --arg name "$NAME" --arg group "$GROUP" \
+            --arg sha "$(sha256sum "data/$REGION.zip" | cut -d' ' -f1)" --argjson size "$(stat -c %s "data/$REGION.zip")" \
+            --arg built "$(date -u +%F)" '{id:$id,name:$name,group:$group,size:$size,sha256:$sha,built:$built}' > "$REGION.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entry-${{ matrix.region.id }}
+          path: ${{ matrix.region.id }}.json
+  catalog:
+    needs: pack
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: new
+          pattern: entry-*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download packs -p catalog.json -D old || true
+          python3 catalog.py
+          gh release upload packs catalog.json --clobber
