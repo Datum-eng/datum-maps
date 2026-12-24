@@ -1,0 +1,35 @@
+name: Build US overview
+on:
+  schedule:
+    - cron: "41 7 5 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: packs
+jobs:
+  usa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium==4.4.0
+          mkdir -p data tools
+          curl -sSfL -o tools/pm.tgz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
+          tar -xzf tools/pm.tgz -C tools
+      - run: tools/pmtiles extract "https://build.protomaps.com/$(date -u -d '2 days ago' +%Y%m%d).pmtiles" data/tiles.pmtiles --bbox=-125,24,-66.5,49.5 --maxzoom=8
+      - run: python usa.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload packs data/usa.zip --clobber
+          mkdir -p new old
+          jq -n --arg sha "$(sha256sum data/usa.zip | cut -d' ' -f1)" --argjson size "$(stat -c %s data/usa.zip)" --arg built "$(date -u +%F)" \
+            '{id:"usa",name:"United States, interstates",group:"Whole country",size:$size,sha256:$sha,built:$built}' > new/usa.json
+          gh release download packs -p catalog.json -D old || true
+          python3 catalog.py
+          gh release upload packs catalog.json --clobber

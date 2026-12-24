@@ -24,7 +24,7 @@ jobs:
         env:
           ONLY: ${{ github.event.inputs.only }}
         run: |
-          echo "regions=$(jq -c --arg only "$ONLY" '[.[] | select($only == "" or .id == $only)]' regions.json)" >> "$GITHUB_OUTPUT"
+          echo "regions=$(jq -c --arg only "$ONLY" '[.[] | select(.bbox and ($only == "" or .id == $only))]' regions.json)" >> "$GITHUB_OUTPUT"
   release:
     runs-on: ubuntu-latest
     permissions:
@@ -41,7 +41,7 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
         region: ${{ fromJSON(needs.list.outputs.regions) }}
     env:
